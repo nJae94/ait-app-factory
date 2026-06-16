@@ -1,0 +1,25 @@
+{
+  "_README": "이 파일을 같은 폴더에 config.local.json 으로 복사한 뒤 값을 본인 환경에 맞게 수정하세요. config.local.json 은 개인 설정이라 다른 사람에게 공유하거나 깃에 커밋하지 마세요. SKILL.md 의 Phase 0 가 config.local.json 을 읽어 경로·깃 계정·이메일을 결정합니다. 파일이 없으면 에이전트가 사용자에게 물어본 뒤 생성합니다.",
+  "os": "windows",
+  "workspaceRoot": "C:/AIT",
+  "skillRoot": "C:/AIT/SKILLS/ait-app-factory",
+  "git": {
+    "host": "github.com",
+    "owner": "YOUR_GITHUB_USERNAME",
+    "commitName": "YOUR_NAME",
+    "visibility": "public"
+  },
+  "supportEmail": "YOUR_SUPPORT_EMAIL@example.com",
+  "referenceApp": "",
+  "_help": {
+    "os": "windows | mac | linux — 쉘 문법과 경로 형식(역슬래시/슬래시)을 결정해요",
+    "workspaceRoot": "새 앱을 생성할 상위 폴더. 예: C:/AIT (Windows), /Users/이름/dev (mac), /home/이름/dev (linux)",
+    "skillRoot": "이 스킬 폴더의 절대경로. assets/*.mjs 를 실행할 때 사용해요",
+    "git.host": "github.com 권장(gh CLI 기준). GitLab 등 다른 호스트면 Phase 7 푸시 단계를 수동 조정",
+    "git.owner": "저장소를 만들 GitHub 사용자명 또는 조직명 (예: 작성자는 garsu-garsu)",
+    "git.commitName": "git 커밋 작성자 이름",
+    "git.visibility": "public | private — 포트폴리오 목적이면 public",
+    "supportEmail": "앱인토스 콘솔 심사에 등록할 고객센터 이메일(실수신 가능한 주소)",
+    "referenceApp": "(선택) 참조용 프로덕션 앱의 절대경로. 없으면 빈 문자열(\"\"). 핵심 코드/SQL은 references/ 에 인라인되어 있어 참조 앱이 없어도 동작해요"
+  }
+}
