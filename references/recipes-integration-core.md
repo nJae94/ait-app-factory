@@ -121,8 +121,18 @@ type Primitive = string | number | boolean;
 type Params = Record<string, Primitive | null | undefined>;
 type LogType = "event" | "screen" | "click" | "impression";
 
+// ⚠️ ARPDAU/수익의 "진실 원천"은 광고망 SSV(server-side verification)·콘솔 리포트예요.
+// 아래 클라 track(eventLog)은 위변조·중복 가능하므로 퍼널(offered→shown→earned/declined)·전환율
+// 분석 용도로만 쓰고, 정산/현금 지급 근거로 삼지 마세요.
+
+// 세션 식별자(앱 1회 실행 = 1 세션). 코호트/세션당 지표 분석용. WebView SPA라 SSR 하이드레이션 무관.
+const SESSION_ID = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+let userKey = ""; // 토스 로그인 후 setUserKey(서버 userKey)로 주입. 비면 익명(세션만).
+export function setUserKey(key: string | null | undefined): void { userKey = key ?? ""; }
+
 function clean(p: Params): Record<string, Primitive> {
-  const o: Record<string, Primitive> = {};
+  const o: Record<string, Primitive> = { session_id: SESSION_ID }; // 모든 이벤트에 세션 부착
+  if (userKey) o.user_key = userKey;                                // 로그인 시 사용자 부착(코호트)
   for (const [k, v] of Object.entries(p)) if (v != null) o[k] = v;
   return o;
 }
@@ -134,7 +144,9 @@ export function trackScreen(name: string, params: Params = {}): void { track(`sc
 // 모든 앱 공통(앱 간 비교 가능) + 앱 고유 이벤트 추가
 export const EVENT = {
   signup: "signup_complete",            // { method: 'toss'|'guest' }
-  adRewarded: "ad_rewarded",            // { context }
+  adRewardedOffered: "ad_rewarded_offered",   // { context } 보상형 게이트 제안 시점(퍼널 분모)
+  adRewarded: "ad_rewarded",            // { context } userEarnedReward(수익 시점, 퍼널 분자)
+  adRewardedDeclined: "ad_rewarded_declined", // { context } 끝까지 안 보고 이탈(전환율 보정)
   adInterstitial: "ad_interstitial_shown", // { context }
   adBannerImpression: "ad_banner_impression", // { slot }
   shareCompleted: "share_completed",    // { context }
@@ -181,21 +193,34 @@ export function useAdGate() {
       });
     } catch (err) { loadingRef.current = false; console.error(err); }
   }, [ready]);
-  useEffect(() => { load(); return () => unloadRef.current?.(); }, [load]);
+  // mount 1회만 load 시작 + unmount 시 1회 해제. load를 deps에 넣으면(load는 [ready] 의존)
+  // ready false→true 전환마다 effect가 재실행되어 cleanup이 "방금 loaded된 핸들"을 unload해버려요.
+  // 최신 load는 ref로 호출하므로 stale 없이 [] 유지.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => { loadRef.current(); return () => unloadRef.current?.(); }, []);
 
   const watchThen = useCallback((onReward: () => void, context?: string) => {
+    const ctx = context ?? "";
+    track(EVENT.adRewardedOffered, { context: ctx }); // 퍼널 분모: 게이트가 제안된 시점
     if (AD_GROUP_ID_REWARDED === "" || !supportedRef.current) { onReward(); return; } // 미설정/미지원 → 통과
     if (!ready) { toast.openToast("광고를 준비 중이에요. 잠시 후 다시 시도해 주세요."); load(); return; }
     // 시퀀스 권장: load → show → (dismissed에서) 다음 load. show 도중엔 새 load를 걸지 않아요.
     let rewarded = false;
+    let granted = false; // once 가드: dismissed가 2회 발사돼도 보상/지급은 1회만
+    const grantOnce = () => { if (!granted) { granted = true; onReward(); } };
     try {
       showFullScreenAd({
         options: { adGroupId: AD_GROUP_ID_REWARDED },
         onEvent: (e) => {
           // 보상 지급은 'userEarnedReward'에서만. impression(노출)이 곧 수익 시점이라 이 이벤트를 분석과 연결해요.
-          if (e.type === "userEarnedReward") { rewarded = true; track(EVENT.adRewarded, { context: context ?? "" }); }
+          if (e.type === "userEarnedReward") { rewarded = true; track(EVENT.adRewarded, { context: ctx }); }
           // 'dismissed'(닫힘)만으로는 절대 지급 금지 — 광고를 끝까지 안 봐도 닫힘은 발생해요.
-          else if (e.type === "dismissed") { setReady(false); load(); if (rewarded) onReward(); }
+          else if (e.type === "dismissed") {
+            setReady(false); load();
+            if (rewarded) grantOnce();
+            else track(EVENT.adRewardedDeclined, { context: ctx }); // 끝까지 안 봄 → 이탈(전환율 보정)
+          }
           else if (e.type === "failedToShow") { setReady(false); load(); }
         },
         onError: (err) => { console.error(err); setReady(false); load(); },
@@ -266,22 +291,26 @@ function CoreLoopScreen() {
 
   const grind = () => setPoints((p) => p + 1);                 // 무료 그라인드(클릭/프로그래스)
   const bonusByAd = () => watchThen(() => setPoints((p) => p + 5), "bonus"); // 보상형: +5 (선택형 게이트)
-  const openBox = () => {
+  // 기본은 결정적(deterministic) 보상 — 10P 쓰면 "정해진" 수집품 1개 해금. 도박성 없음.
+  const collect = () => {
     if (points < 10) return;
     setPoints((p) => p - 10);
-    maybeShow(() => grantGachaCosmetic(), "open_box");        // 가끔 전면, 그 뒤 가챠(코스메틱)
+    maybeShow(() => grantNextCollectible(), "collect");        // 가끔 전면, 그 뒤 결정형 수집 해금
   };
+  // opt-in: 가챠(등급 가중 랜덤)를 쓰려면 ① 드롭률을 화면에 공개하고 ② 보상은 코스메틱/가상재화만,
+  // ③ '확률↑·리롤·더 좋은 상자·황금상자' 류 금지(simulated gambling). 기본 템플릿은 collect(결정형)를 권장.
+  //   const openGacha = () => { if (points < 10) return; setPoints((p) => p - 10); maybeShow(() => grantGachaCosmetic(), "gacha"); };
 
   return (
     <>
       <Top title={<Top.TitleParagraph size={22}>{`보유 ${points}P`}</Top.TitleParagraph>} />
       <Button onClick={grind}>줍기</Button>
       <Button variant="weak" onClick={bonusByAd}>📺 광고 보고 +5P</Button>       {/* 자발적 광고 */}
-      <Button onClick={openBox} disabled={points < 10}>🎁 상자 열기 (10P)</Button>{/* 가상보상=코스메틱 */}
+      <Button onClick={collect} disabled={points < 10}>🎁 수집품 해금 (10P)</Button>{/* 결정형 보상=코스메틱 */}
       <BannerAd slot="core" />  {/* 화면당 1개 */}
     </>
   );
 }
 ```
 
-**규칙**: ① 광고는 항상 "더 받기/2차기회/스킵"처럼 **사용자 선택**으로. 강제 광고벽 금지. ② **광고 보상은 결정적(deterministic)** — `광고 보고 +1 상자 / 재료 2배 / +N회`. **`확률↑·리롤·더 좋은 상자·황금상자` 절대 금지**(simulated gambling). 가챠가 등급 가중 랜덤이면 **확률(드롭률) 공개**. 보상은 코스메틱/가상재화(현금 금지). ③ 보상형 게이트마다 `track(EVENT.adRewarded,{context})`로 전환율 측정. (자세한 정책: `playbook-monetization.md` §3.4)
+**규칙**: ① 광고는 항상 "더 받기/2차기회/스킵"처럼 **사용자 선택**으로. 강제 광고벽 금지. ② **기본 보상은 결정적(deterministic)** — `광고 보고 +1 상자 / 재료 2배 / +N회 / 정해진 수집품 해금`. **`확률↑·리롤·더 좋은 상자·황금상자` 절대 금지**(simulated gambling). 가챠는 **opt-in**이며 채택 시 등급 가중 랜덤이면 **확률(드롭률) 공개 필수** + 코스메틱/가상재화만(현금 금지). ③ 보상형 게이트마다 `track(EVENT.adRewardedOffered/adRewarded/adRewardedDeclined,{context})`로 퍼널·전환율 측정. (자세한 정책: `playbook-monetization.md` §3.4)

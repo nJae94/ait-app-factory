@@ -73,6 +73,9 @@ returns int language plpgsql security definer set search_path=public as $$
 declare v_uid uuid := auth.uid(); v_region text; v_cap int := 500;
 begin
   if v_uid is null then raise exception '로그인이 필요해요.'; end if;
+  -- 캡 검사~insert를 사용자별로 직렬화(TOCTOU 방지). 동시 RPC가 같은 합계를 읽고 둘 다 통과해
+  -- 일일 캡을 넘기는 레이스를 차단. 트랜잭션 종료 시 자동 해제. (null uid는 위에서 이미 차단)
+  perform pg_advisory_xact_lock(hashtextextended('add_points:' || v_uid::text, 0));
   if p_amount < 1 or p_amount > 100 then raise exception '잘못된 적립값'; end if;
   if public.points_today(v_uid) + p_amount > v_cap then
     raise exception '오늘 적립 한도에 도달했어요.';
@@ -89,8 +92,10 @@ end; $$;
 
 ```sql
 -- 이번 주(KST, 월요일 시작) 지역 내 순위
+-- ⚠️ user_id(uuid)는 공개 리더보드에 노출하지 않아요(사용자 enumeration 표면 제거).
+--    대신 `is_me`로 내 행만 표시 가능하게 하고, 내 순위 조회는 my_rank가 담당.
 create or replace function public.weekly_standings(p_region text)
-returns table(rank int, user_id uuid, nickname text, points int)
+returns table(rank int, nickname text, points int, is_me boolean)
 language sql security definer set search_path=public stable as $$
   with wk as (
     select s.user_id, sum(s.amount)::int as pts
@@ -99,17 +104,17 @@ language sql security definer set search_path=public stable as $$
       and s.created_at >= date_trunc('week', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
     group by s.user_id
   )
-  select (row_number() over (order by wk.pts desc))::int, wk.user_id, p.nickname, wk.pts
+  select (row_number() over (order by wk.pts desc))::int, p.nickname, wk.pts, (wk.user_id = auth.uid())
   from wk join public.profiles p on p.id = wk.user_id
   order by wk.pts desc
   limit 100;
 $$;
 
--- 내 순위 한 줄
+-- 내 순위 한 줄 (user_id를 노출하지 않고 is_me로 본인 행 식별)
 create or replace function public.my_rank(p_region text)
 returns table(rank int, points int)
 language sql security definer set search_path=public stable as $$
-  select rank, points from public.weekly_standings(p_region) where user_id = auth.uid();
+  select rank, points from public.weekly_standings(p_region) where is_me;
 $$;
 ```
 

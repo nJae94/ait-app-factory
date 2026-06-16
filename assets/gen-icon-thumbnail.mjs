@@ -30,7 +30,19 @@ const args = Object.fromEntries(
     return acc;
   }, []),
 );
-const cfg = args.config && existsSync(args.config) ? JSON.parse(readFileSync(args.config, "utf8")) : {};
+let cfg = {};
+if (args.config) {
+  if (!existsSync(args.config)) {
+    console.error(`❌ --config 파일을 찾지 못했어요: ${args.config}`);
+    process.exit(1);
+  }
+  try {
+    cfg = JSON.parse(readFileSync(args.config, "utf8"));
+  } catch (err) {
+    console.error(`❌ config JSON 파싱 실패: ${args.config}\n   ${err.message}\n   (쉼표/따옴표/괄호를 확인하세요)`);
+    process.exit(1);
+  }
+}
 const slug = args.slug ?? cfg.slug ?? "app";
 const name = args.name ?? cfg.name ?? slug;
 const subtitle = args.subtitle ?? cfg.subtitle ?? "";
@@ -112,14 +124,18 @@ try {
 
 async function shoot(html, w, h, file) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-  await page.setContent(html, { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready); // 폰트 로드 완료 대기(한글·이모지 tofu 방지)
-  await page.waitForTimeout(150);
-  const path = resolve(outDir, file);
-  await page.screenshot({ path, clip: { x: 0, y: 0, width: w, height: h } });
-  await browser.close();
-  console.log("🖼  ", path);
+  try {
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    await page.setContent(html, { waitUntil: "networkidle" });
+    // 폰트 로드 완료 대기(한글·이모지 tofu 방지). FontFaceSet은 직렬화 대상이 아니므로 boolean 반환.
+    await page.evaluate(async () => { await document.fonts.ready; return true; });
+    await page.waitForTimeout(150);
+    const path = resolve(outDir, file);
+    await page.screenshot({ path, clip: { x: 0, y: 0, width: w, height: h } });
+    console.log("🖼  ", path);
+  } finally {
+    await browser.close(); // 에러 발생 시에도 Chromium 프로세스 누수 방지
+  }
 }
 
 await shoot(iconHTML, 600, 600, "icon-600.png");

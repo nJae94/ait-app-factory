@@ -82,13 +82,14 @@ import { loadFullScreenAd, showFullScreenAd, TossAds } from "@apps-in-toss/web-f
 
 ## 3. 정책 안전 배치 — Toss Ads = Google AdMob 정책 그대로
 
-### 3.0 단일 금칙어 리스트 (모든 문서·인앱·스토어 공통, 단일 출처)
+### 3.0 단일 금칙어 마스터 (모든 문서·인앱·스토어의 단일 출처 — 이 절이 정본)
+> ⭐ **이 §3.0이 금칙어의 단일 마스터(SSOT)예요.** 다른 문서(`playbook-ideation.md` §6 절대원칙, `review-submission.md` §2.0, `SKILL.md` 가드레일)는 **이 목록을 mirror만** 하고 자체 변형하지 않아요. 목록 변경은 **반드시 여기서** 먼저 하고 나머지가 따라옵니다.
 > **카피·인앱 UI·스토어 리스팅 전부**에서 금지. 인앱 게이트 문구도 심사 대상이에요.
 
 ```
-사행성 금칙어:  베팅 · 당첨 · 추첨 · 잭팟 · 도박 · 뽑기 · 올인
-가챠 게이트 금칙:  리롤 · 재추첨 · 확률↑ · 더 좋은 상자 · 황금상자 · 희귀 확률
-만남 금칙:  소개팅 · 연애 · 만남 · 1:1 채팅
+사행성:      베팅 · 당첨 · 추첨 · 잭팟 · 도박 · 뽑기 · 올인
+가챠 게이트:  리롤 · 재추첨 · 확률↑ · 더 좋은 상자 · 황금상자 · 희귀 확률
+만남:        소개팅 · 연애 · 만남 · 1:1 채팅
 ```
 보상은 전부 **"참여 보상 / 달성 보상"** 으로만 표현.
 
@@ -107,6 +108,9 @@ import { loadFullScreenAd, showFullScreenAd, TossAds } from "@apps-in-toss/web-f
 
 ### 3.4 ⭐ 사행성 — 가챠/확률형의 진짜 규칙 (1순위 반려 사유, 오해 주의)
 > **"꽝 없음(no-blank)"은 사행성 면죄부가 아니에요.** 한국 게임등급/사행성 심사는 박스를 **"등급(희귀도) 있는 무작위 결과 + 욕구"** 구조로 판단해요. 모두 뭔가 주더라도 **등급 가중 랜덤 + 광고로 확률/리롤 구매**는 가장 고위험 패턴(simulated gambling). 이 전제를 절대 뒤집지 마세요.
+
+> ⭐ **기본 정책 — 등급 가중 랜덤 가챠는 기본 OFF.** 기본 템플릿은 **결정형 보상 + 수집/도감 경제**로만 짜요. 보상형 ARPDAU는 *랜덤성*이 아니라 *게이트 위치(진행 욕구)*에서 나오므로(UNLOCK/BOOST/REFILL/2nd-chance), 랜덤을 빼도 수익 thesis는 거의 그대로 성립(차이는 한 자릿수 %대, DAU/eCPM 분산에 묻힘 — 방향성). 반면 가챠는 청불·확률공개 법적의무·심사 반려를 **매 앱에 부과** → 공장 throughput 관점에서 기본 채택은 EV 음수.
+> **등급 가중 랜덤 가챠는 미드코어(IAP 지대가 있는 깊은 진행·수집) 전용 opt-in 모듈**로만. 채택 시 **확률(드롭률) 공개 + GRAC 자체등급분류 체크리스트 게이트** 뒤에 둬요. 캐주얼/하이퍼캐주얼 기본 템플릿엔 넣지 마세요.
 
 규칙:
 - ✅ **광고 보상은 '결정적(deterministic)'으로만.** `광고 보고 상자 +1`, `광고 보고 재료 2배`, `광고 보고 오늘 줍줍 +N`, `광고 보고 연속 기록 지키기`. → 광고가 **확정 보너스/추가 횟수**를 줌.
@@ -173,6 +177,17 @@ import { loadFullScreenAd, showFullScreenAd, TossAds } from "@apps-in-toss/web-f
 
 NOW는 현금 유출 0 + 사행성 표면 작음(이중 이득). LATER 전환 시 클라 신뢰 금지 — 빈-id 즉시통과/클라 `userEarnedReward`로 현금 지급하면 스푸핑 = 무한 지급.
 
+### 5.0 ⭐ 가상경제엔 반드시 sink — source만 있으면 IAP 지대가 소멸
+> 보상사다리(상자·재료·연속 +N)는 전부 **source(획득)**예요. **sink(소모)**가 없으면 가상재화가 인플레되어 동기 가치가 죽고(=리텐션 약화), **나중에 IAP를 붙일 지대 자체가 사라져요.** IAP는 "광고 제거" 외엔 **결국 sink를 빠르게 채우려는 결제** — sink가 없으면 팔 게 없음.
+
+설계 원칙 — source 1개당 의미 있는 sink 1개를 짝지어요(전부 가상, 현금 0):
+- **시즌 한정 코스메틱**: 기간 지나면 못 얻는 칭호/스킨/색 → 재화를 "지금" 쓰게 만드는 시간 희소성.
+- **소모성 부스트**: 2배 채우기·붓 충전·점령 가속 등 1회용 소비재(보상형 게이트와 직결 — `광고 보고 +1`이 곧 sink 재공급).
+- **도감 완성 비용**: 빈칸 채우기/진화에 재화 투입 → 완성 욕구(Zeigarnik)가 sink를 끌어당김.
+- ⚠️ sink는 **결정적**이어야 함(확률↑/리롤로 sink 만들지 말 것 — §3.4 위반). 등급 가챠로 sink를 만들면 미드코어 opt-in + 확률공개 게이트 뒤로(§5.1).
+
+**IAP는 'sink 가속' SKU로 설계**: 광고로 천천히 채울 sink를 소액 결제로 빨리 채우는 형태(시즌 패스·부스트 팩·도감 완성 단축). "광고 제거"는 가장 약한 1개일 뿐, 메인 IAP 지대는 sink 가속이에요.
+
 ### 5.1 수익 모델 분기 — 광고형 vs IAP형 (하이브리드로 이동)
 > ⚠️ 비율은 **방향성 참고치(수치 면책)**.
 
@@ -205,14 +220,31 @@ NOW는 현금 유출 0 + 사행성 표면 작음(이중 이득). LATER 전환 �
 
 ---
 
-## 7. 애널리틱스
+## 7. 애널리틱스 — 2-Tier 측정 평면
+
+> ⚠️ **신뢰 평면을 두 층으로 분리하세요.** 핵심 명제("옵트인율 낮으면 게이트가 틀렸다", "보상형이 주력")는 **측정 가능할 때만** 명제예요. 보상형 완료(`userEarnedReward`)만 찍으면 옵트인율·완료율을 못 뽑고, 이벤트에 user/session 식별자가 없으면 DAU·코호트·게이트별 ARPDAU가 전부 불가.
+
+**Tier 1 — 클라이언트 퍼널(spoof 무해, 결제 무관 → 클라 OK)**
 ```ts
-track('ad_rewarded', { gate: 'box_open' });
-track('ad_interstitial_shown', { boundary: 'reward_claim' });
-track('ad_banner_impression', { slot: 'home' }, 'impression');
-track('share_completed', {}); track('notify_consent', { result: 'granted' }); track('signup_complete', {});
+// 모든 이벤트에 익명 user_key + session_id 동반(없으면 옵트인율·코호트 계산 불가)
+track('ad_rewarded_offered',   { gate: 'box_open', user_key, session_id });   // 게이트 노출
+track('ad_rewarded_declined',  { gate: 'box_open', user_key, session_id });   // 거절
+track('ad_rewarded_completed', { gate: 'box_open', user_key, session_id });   // 클라 userEarnedReward (가상보상 지급+퍼널용)
+track('ad_interstitial_shown', { boundary: 'reward_claim', user_key, session_id });
+track('ad_banner_impression',  { slot: 'home', user_key, session_id }, 'impression');
+track('session_start', { user_key, session_id });
+track('streak_continued', { user_key }); track('streak_broken', { user_key });
+track('share_completed', { user_key }); track('notify_consent', { result: 'granted' }); track('signup_complete', { user_key });
 ```
-게이트별 옵트인율·DAU당 보상형 노출·전면 빈도를 이걸로 모니터링.
+- **옵트인율 = completed / offered**, **거절율 = declined / offered** — `offered`/`declined` 분리가 있어야 계산됨.
+- 코어루프 퍼널(`grind → box_ready → box_open`)도 같은 user_key/session_id로 찍어 단계 이탈 파악.
+
+**Tier 2 — 서버·광고망 정산 평면(매출·DAU·코호트의 진실 원천)**
+- **보상형 '시청완료'의 과금/ARPDAU 진실 원천 = 광고망 SSV(server-side verification).** 클라 `ad_rewarded_completed`는 **가상보상 지급+퍼널 이벤트용일 뿐**, billable 숫자로 쓰지 않음.
+- **DAU·D1/D7/D30 = 토스 user-key 기준 서버 집계**(리더보드/dedup에 이미 쓰는 그 키). 클라-only DAU는 dedup 불가·spoofable.
+- **fill rate·eCPM = 광고망 대시보드만 보유.** ARPDAU "실측"은 클라(offered/opt-in/IMPDAU 시도) + 광고망(fill·eCPM·검증 impression)을 **user-key로 조인**해 정산.
+
+> 🚫 **금지: ARPDAU·"광고 봤다"를 클라 `track()` 카운트로 계산하는 것.** 신뢰 평면은 **서버/광고망**이지 클라가 아님. (가상재화 적립 RPC를 클라가 직접 호출하는 모델도 같은 이유로 가상 전용 — 광고시청 서버검증 불가·캡 레이스. §2 신뢰 경계 참조.)
 
 ---
 

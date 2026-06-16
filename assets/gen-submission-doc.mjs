@@ -32,7 +32,19 @@ const sample = {
   description: "여기에 상세 설명을 500자 이내로 작성하세요. 어떤 앱인지, 무엇을 할 수 있는지, 왜 재미있는지.",
   keywords: ["키워드1","키워드2","키워드3","키워드4","키워드5","키워드6","키워드7","키워드8","키워드9","키워드10"],
 };
-const data = args.config && existsSync(args.config) ? JSON.parse(readFileSync(args.config, "utf8")) : sample;
+let data = sample;
+if (args.config) {
+  if (!existsSync(args.config)) {
+    console.error(`❌ --config 파일을 찾지 못했어요: ${args.config}`);
+    process.exit(1);
+  }
+  try {
+    data = JSON.parse(readFileSync(args.config, "utf8"));
+  } catch (err) {
+    console.error(`❌ config JSON 파싱 실패: ${args.config}\n   ${err.message}\n   (쉼표/따옴표/괄호를 확인하세요)`);
+    process.exit(1);
+  }
+}
 const outDir = resolve(process.cwd(), args.out ?? "submission");
 mkdirSync(outDir, { recursive: true });
 

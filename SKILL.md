@@ -26,8 +26,8 @@ description: >-
    자세한 가중치/배치 규칙은 `references/playbook-monetization.md`.
 2. **현금 보상은 지금 안 줘요.** 초기 비용 0. 도파민은 **가상 보상**(레벨·랭크·칭호·수집·스트릭·코스메틱 가챠)으로 만들고,
    광고 수익이 안정되면 그때 실제 토스포인트로 전환(서버 유저키 기준 중복지급 방지). → `playbook-monetization.md`의 "보상 사다리".
-3. **심사(검수) 리스크를 0에 가깝게.** 금칙어(베팅·당첨·추첨·잭팟·도박·뽑기·올인·리롤) 금지, 만남·연애·1:1채팅 프레이밍 금지(과거 "소개팅" 분류로 반려된 적 있음),
-   토스 네이티브(만보기·행운퀴즈·출석)와 **메커니즘** 중복 금지(카피 한 줄 차별로는 부족). **가챠는 결정적 광고보상만**(아래 §4). 체크리스트는 `references/review-submission.md`.
+3. **심사(검수) 리스크를 0에 가깝게.** <!-- mirror of playbook-monetization.md §3.0 (단일 출처) --> **금칙어 전체 목록(사행성·가챠·만남)은 `playbook-monetization.md` §3.0 참조** — 카피·인앱·스토어 전부 0건. 만남·연애·1:1채팅 프레이밍 금지(과거 "소개팅" 분류로 반려된 적 있음),
+   토스 네이티브(만보기·행운퀴즈·출석)와 **메커니즘** 중복 금지(카피 한 줄 차별로는 부족). **기본 템플릿 = 결정형 보상 + 수집/도감 경제(가챠 없음). 등급 가중 가챠는 미드코어 opt-in 모듈로만**(확률 공개 + GRAC 자체등급분류 게이트 뒤, 아래 §4). 체크리스트는 `references/review-submission.md`.
 4. **그레이스풀 디그레이데이션.** 광고/Supabase 키가 비어 있어도 브라우저에서 흐름이 끊기지 않게(개발 편의). 실제 코드 패턴은 `references/recipes-integration-core.md`.
 5. **다작.** 한 앱에 과투자하지 말고 MVP를 빠르게 출시 → 지표 보고 키울지 결정. 공통 지표 이벤트는 모든 앱에 동일하게 심어요.
 
@@ -64,8 +64,8 @@ Phase 6  심사 자료 생성       → assets/gen-submission-doc.mjs (Word) + a
 Phase 7  Git 배포({git.owner}) → 포트폴리오 README(readme-portfolio.md) + 스크린샷/데모 + gh repo push
 ```
 
-> **인터랙션 정책:** Phase 1에서 **아이디어 1회 확정**(AskUserQuestion)과 Phase 7 **푸시 직전 1회 확인**만 멈추고,
-> 나머지는 자율 진행해요(원스톱). 사용자가 데모/아이디어/데모그래픽을 이미 지정했으면 Phase 1 확정도 생략 가능.
+> **인터랙션 정책(멈춤 지점):** ① Phase 1 **아이디어 1회 확정**(AskUserQuestion), ② Phase 3 **`create-ait-app` 마법사가 비대화형으로 안 풀릴 때만**(TTY 필요 시 — 1차 경로인 템플릿 직접 materialize가 막혔을 때 한정), ③ Phase 7 **푸시 직전 1회 확인**.
+> 나머지는 자율 진행해요(반자율 — 본질적으로 사람/실환경이 필요한 단계는 명시적으로 멈춤). 사용자가 데모/아이디어/데모그래픽을 이미 지정했으면 Phase 1 확정도 생략 가능.
 
 ---
 
@@ -103,25 +103,34 @@ Phase 7  Git 배포({git.owner}) → 포트폴리오 README(readme-portfolio.md)
 - **(백엔드 시) 데이터 모델**: 리더보드/동네지배자/스트릭 스키마 (`recipes-supabase-core.md`)
 - **심사 차별점**: 토스 네이티브와 안 겹치는 한 줄 + 사행성/만남 회피 확인
 - **KPI 이벤트**: `signup_complete / ad_rewarded / ad_interstitial_shown / ad_banner_impression / share_completed / notify_consent` + 앱 고유 이벤트
+- **kill / scale 임계(숫자 강제)**: 출시 후 판단 기준을 **수치로 명시**. 예) `kill: D1 리텐션 < X% 또는 ARPDAU < $Y (14일 시점)면 폐기`, `scale: D7 ≥ Z% & ARPDAU ≥ $W면 토스포인트 전환·확장`. (값은 방향성 기본치 — 실행 루프 본체는 `references/postlaunch-loop.md`에 위임.)
 
 ### Phase 3 — 프로젝트 생성 & 자산 이식
+
+> ⚠️ **비대화형 차단 주의:** `create-ait-app`은 **TTY 마법사**라 에이전트가 Bash로 그냥 실행하면 stdin 프롬프트에서 **무한 대기(hang)**해요. 아래 **1차 경로(materialize)** 를 기본으로 쓰고, 마법사는 비대화형 확인이 끝난 뒤에만.
+
+**1차 경로 — 레시피 템플릿 직접 materialize (권장, 자기완결형·비대화형):**
+`references/recipes-integration-core.md`의 `package.json`/디렉터리 구조/Provider 코드는 자기완결형이라, 마법사 없이 `{workspaceRoot}/{slug}/`에 폴더·`package.json`·`src/` 골격을 **직접 생성**하고 `npm install` → 곧바로 Phase 4로. (참조 앱·마법사 불필요.)
+
+**2차 경로 — `create-ait-app` 마법사 (TTY 필요, 비대화형 플래그 확인 후):**
 ```bash
 cd {workspaceRoot}                  # mac(zsh) 기준. Windows는 부록 A 참고
-npx create-ait-app {slug}          # 인터랙티브 프롬프트(버전마다 문구 다를 수 있음) — 아래 분기대로 응답
-cd {slug}
-npm install
+timeout 60 npx create-ait-app --help </dev/null   # 먼저 비대화형 플래그(--template/--yes 등) 존재 확인
+# 비대화형 플래그가 있으면: npx create-ait-app {slug} --yes --template <...>  (플래그명은 --help 결과대로)
+# 비대화형 플래그가 없으면 → 인터랙션 정책 멈춤 지점 ②: 사용자에게 TTY에서 직접 실행 요청
+cd {slug} && npm install
 ```
-**`create-ait-app` 인터랙티브 프롬프트 응답 가이드** (한 줄 실행이 아니라 마법사가 물어봐요):
+**마법사가 뜰 때 응답 가이드** (TTY에서 사용자가 응답 / 비대화형 플래그로 매핑):
 - **(a) TDS(토스 디자인 시스템) 사용 여부** — 비게임 WebView 앱은 **on이 기본**(토스 네이티브 룩&필 + 접근성). 캔버스/픽셀 게임 중심이면 off도 가능.
 - **(b) AI 도구 선택** — `Cursor` / `Claude Code` / `Codex` / `none` 중 사용 환경에 맞게(Claude Code 단독이 아님). 잘 모르면 `none`으로 두고 나중에 붙여도 됨.
 - **(c) 예제 코드 멀티셀렉트** — `iap`(인앱결제) · `iaa`(인앱광고)를 코어 루프에 필요한 만큼 **둘 다 또는 필요한 것만** 선택. 광고 수익이 핵심이면 최소 `iaa`는 포함.
 - 템플릿 베이스: Granite + React18 (+ 선택 시 TDS·iap·iaa 예제).
 
 **`granite.config.ts` 필수 필드** — 생성 직후 **실제 파일을 Read로 먼저 확인**한 뒤 채워요. `create-ait-app@0.0.2`는 초기 버전이라 스키마가 바뀔 수 있어, 아래 의미를 실제 키 이름에 매핑하세요:
-- **`appName` = 콘솔에 등록한 앱 ID**(개발자센터에서 발급/등록한 식별자와 정확히 일치).
-- **`displayName` = 콘솔 등록명과 글자 하나까지 정확히 일치**. ⚠️ **이 불일치가 심사 반려 1위 원인**이에요.
+- **top-level `appName` = `{slug}` 전용**(패키지/앱 식별자 — 콘솔 등록 식별자와 일치).
+- **화면 노출 한글명 단일 출처 = `brand.displayName`** — 콘솔 등록명과 **글자 하나까지 정확히 일치**. ⚠️ **이 불일치가 심사 반려 1위 원인**(displayName은 `brand.displayName` 한 곳에만 두고 다른 곳에서 중복 정의 금지).
 - **`icon` 미입력 시 배포 빌드 실패** — 아이콘 경로/필드를 반드시 채워요(Phase 6에서 생성한 600×600 사용).
-- (그 외) `brand.displayName`(한글), `brand.primaryColor`(타깃 팔레트), `navigationBar.withBackButton:true` 등은 실제 스키마에 존재하면 설정.
+- (그 외) `brand.primaryColor`(타깃 팔레트), `navigationBar.withBackButton:true` 등은 실제 스키마에 존재하면 설정.
 - `.env.example` 작성: `VITE_AD_GROUP_ID_BANNER/_INTERSTITIAL/_REWARDED`, (백엔드 시)`VITE_SUPABASE_URL/_ANON_KEY`, (푸시 시)`VITE_NOTIFY_TEMPLATE_CODE`. 그대로 `cp .env.example .env`.
 - **공통 자산 이식**(`references/recipes-integration-core.md` 그대로 복붙·소폭 수정):
   `src/lib/env.ts`, `src/lib/analytics.ts`, `src/lib/tossEnv.ts`,
@@ -130,7 +139,7 @@ npm install
 - `main.tsx`: `<TDSMobileAITProvider brandPrimaryColor={config.brand.primaryColor}>`로 감쌈(템플릿 기본).
 
 ### Phase 4 — 구현
-- **코어 루프**를 TDS 컴포넌트로 구현(`docs/skills/tds-mobile.md` 참조: Button/Top/ListRow/BottomSheet/Toast/Result 등).
+- **코어 루프**를 TDS 컴포넌트로 구현(`references/recipes-integration-core.md`의 TDS Provider·컴포넌트 예시 참조: Button/Top/ListRow/BottomSheet/Toast/Result 등).
 - **광고 게이트 도파민 루프**(핵심): `recipes-integration-core.md`의 "ad-gated loop" 패턴.
   - 진행/해금/재도전/2차기회 = `useAdGate().watchThen(onReward, 'context')`
   - 화면 전환 가끔 = `useInterstitialAd().maybeShow(onContinue, 'context')`
@@ -152,6 +161,7 @@ npm run build             # vite/ait 빌드 (.ait 산출)
   - **safe-area / dvh:** `100dvh` 무조건 적용 금지. 종료 얼럿·safe-area·뷰포트 높이 동작은 **실기기(토스 앱) 검증 필수**로만 기록(로컬 브라우저 결과를 신뢰하지 않음). 상세 배경은 `recipes-integration-core.md`.
 - **심사 셀프오딧**: `review-submission.md`의 거부-리스크 자가점검 통과.
 - 실패 시 고치고 다시 — 빌드/타입/린트 **모두 통과** + 흰 화면 assert 통과가 완료 기준.
+- **🛑 무한루프 방지 게이트:** 동일 검증(빌드/타입/린트/스모크)이 **3회 연속 실패**하면 루프 중단 → **에러 원문 그대로** + 원인 추정·대안 **3가지**(원인 분석 / 대안 API·설정 / 우회 경로) 제시 후 사용자 선택 요청(ai-failure-patterns #6 준용). 같은 방법 4회째 재시도 금지.
 
 > **🚪 출시 게이트 (Phase 5 통과 후, Phase 7 푸시 직전 필수 확인):**
 > - **번들 크기:** `.ait` **압축 해제 기준 100MB 이하**. 초과하면 대용량 리소스를 CDN으로 분리하거나 지연 로딩(lazy import)으로 초기 번들에서 제외.
@@ -166,6 +176,8 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 2. **아이콘 600×600 + 썸네일 1932×828**: `node {skillRoot}/assets/gen-icon-thumbnail.mjs --slug {slug} --out submission`
    - Playwright(Chromium)로 SVG/HTML을 **정확한 픽셀**로 렌더→PNG. 여백/라운드 없는 아트워크 600×600, 마케팅 썸네일 1932×828. 디자인 방향은 `review-submission.md`의 팔레트/타이포 가이드.
    - 사전: 해당 프로젝트나 스킬 폴더에 `playwright`가 있어야 함(create-ait-app 템플릿에 보통 포함). 없으면 `npm i -D playwright` 후 `npx playwright install chromium`.
+3. **개인정보처리방침 + 이용약관 (형식 반려 방지 — 콘솔 필수 입력)**: `submission/privacy-policy.md` · `submission/terms.md` 생성(수집 항목·보관·연결끊기·고객센터 `{supportEmail}` 명시). 콘솔은 **공개 URL**을 요구하므로 GitHub Pages 등으로 호스팅 → **URL 실제 200 응답 여부는 "검증 필요"로 표기**(빈 URL·404는 형식 반려). 게임이면 **GRAC 자체등급분류 권한·절차는 "검증 필요"**(사실로 단정 금지).
+4. **🚪 출시 게이트 — `node {skillRoot}/assets/verify-release.mjs` 실행 후 통과해야 Phase 7로**(스크립트는 fe-security 작성). 번들 100MB·보상 멱등·금칙어 grep·산출물 누락을 일괄 점검.
 
 ### Phase 7 — Git 배포 ({git.owner}) + 포트폴리오 README
 1. **포트폴리오 README**: `references/readme-portfolio.md` 템플릿으로 `README.md` 작성(뱃지·데모GIF·아키텍처 mermaid·기술스택·엔지니어링 하이라이트·심사/안전·로컬실행·구조·로드맵). 최신 트렌드 + 1인 풀스택 서사 강조.
@@ -191,8 +203,9 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 ## 4. 가드레일 (반드시 지킬 것)
 
 - **광고 정책:** 한 화면에 배너 **1개**. 보상형은 사용자가 "보겠다"고 선택한 게이트에만. 전면은 자연 전환 지점, 1~3분 세션이면 **세션당 ≤1**. **배너 여러 개 쌓기 금지**(정책·UX 위반). 근거·대안은 `playbook-monetization.md`.
-- **사행성 금지:** 금칙어(베팅·당첨·추첨·잭팟·도박·뽑기·올인·리롤) 0건(카피·**인앱**·스토어 전부). 보상은 "참여/달성 보상", **가상**만. **⭐ 광고 보상은 '결정적(deterministic)'으로만** — `광고 보고 +1/2배/+N회/연속 지키기` ✅, `확률↑·리롤·더 좋은 상자·황금상자` ❌. **등급 가중 랜덤 뽑기는 확률(드롭률) 공개 필수.** "꽝 없음(no-blank)"은 사행성 면죄부가 **아님**.
+- **사행성 금지:** <!-- mirror of playbook-monetization.md §3.0 (단일 출처) --> 금칙어 0건(카피·**인앱**·스토어 전부) — **전체 목록은 `playbook-monetization.md` §3.0**. 보상은 "참여/달성 보상", **가상**만. **⭐ 광고 보상은 '결정적(deterministic)'으로만**(`+1/2배/+N회/연속 지키기` ✅ · `확률↑·리롤·더 좋은 상자` ❌). **기본=결정형+수집/도감(가챠 없음); 등급 가중 가챠는 opt-in 모듈로만 + 확률(드롭률) 공개 + GRAC 게이트.** "꽝 없음"은 면죄부 **아님**.
 - **만남·연애·1:1채팅 프레이밍 금지** (이름·부제·설명·스크린샷 전부).
+- **보상 적립 멱등성(가상 포함):** 가상 보상도 **멱등키(event-id/user-key+action)로 재지급·이중지급 방지**. `watchThen` 보상 콜백·`add_points`류는 동일 보상 1회만 반영(TOCTOU 레이스 차단). 현금은 추가로 서버 검증.
 - **현금 0 (초기):** 실제 돈/토스포인트 지급은 광고 수익 안정화 후. 그 전까지 가상 보상만. (클라 이벤트/빈-id 즉시지급은 **가상 전용**, 현금은 서버 검증+user-key dedup.)
 - **토스 네이티브 중복 회피:** 만보기/행운퀴즈/**출석 앱테크**/소비분석과 **메커니즘**이 같지 않게(코어 동사·승리조건이 달라야). "출석/연속출석" 표현 금지 → "연속 기록".
 - **연결끊기(회원탈퇴) = 서버:** `removeByUserKey`/`removeByAccessToken`은 **파트너 서버**가 호출하는 REST API(클라 콜백 아님). `toss-disconnect` Edge Function 패턴으로 구현(`recipes-supabase-extra.md`).
@@ -213,6 +226,8 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 - [ ] `submission/{slug}-앱정보.docx` (KO/EN 이름·부제 ≤20자, 설명 ≤500자, 키워드 10개 — 글자수 검증됨)
 - [ ] `submission/icon-600.png` (600×600, 여백/라운드 없음)
 - [ ] `submission/thumbnail-1932x828.png`
+- [ ] `submission/privacy-policy.md` + `submission/terms.md` + 공개 URL(유효성 검증 필요) · (게임 시) GRAC 자체등급분류(권한·절차 검증 필요)
+- [ ] `verify-release.mjs` 출시 게이트 통과(번들 ≤100MB · 보상 멱등 · 금칙어 0 · 산출물 누락 0)
 - [ ] 포트폴리오 `README.md` + (선택) `docs/demo.gif`
 - [ ] `{git.host}/{git.owner}/{slug}` 푸시 완료
 
@@ -231,8 +246,10 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 | `references/recipes-supabase-extra.md` | Phase 4 동네지배자·스트릭·토스포인트·연결끊기·Realtime |
 | `references/review-submission.md` | Phase 5 심사 셀프오딧, Phase 6 자료 규격·아이콘/썸네일 가이드 |
 | `references/readme-portfolio.md` | Phase 7 포트폴리오 README 템플릿 |
+| `references/postlaunch-loop.md` | **출시 후** kill/iterate/scale 게이트 + calibration(향후 `ait-postlaunch` 스킬로 분리 예정) |
 | `assets/gen-submission-doc.mjs` | Phase 6 Word 앱정보 생성 |
 | `assets/gen-icon-thumbnail.mjs` | Phase 6 아이콘·썸네일 PNG 생성 |
+| `assets/verify-release.mjs` | **Phase 6 출시 게이트** — 번들·보상 멱등·금칙어 grep·산출물 누락 일괄 점검(fe-security 작성) |
 
 ---
 

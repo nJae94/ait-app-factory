@@ -98,6 +98,8 @@ create table if not exists public.point_grants (
 ```
 지급은 Edge Function에서 `point_grants` insert(중복 시 충돌→스킵) 성공 시에만 프로모션 API 호출.
 
+> 🔒 **현금(토스포인트) 지급은 클라 호출형 RPC로 minting 금지.** `add_points`처럼 클라가 직접 호출하는 `SECURITY DEFINER` 함수로 현금을 발행하면 안 돼요(가상재화 적립과 달리 실손실 발생). 현금 경로는 **Edge Function 전용 + 서버 검증 이벤트(IAP `get-order-status`·프로모션 자격) + `point_grants` 멱등(`unique(user_key, idem_key)`)** 으로만 지급하세요. `point_grants`에 직접 INSERT하거나 EXECUTE 권한을 클라/`anon`에 주는 함수는 코드 리뷰에서 리젝.
+
 ## 7. 회원탈퇴(연결 끊기) & Realtime
 
 - 토스 "연결 끊기" 처리 = `toss-disconnect` Edge Function 패턴(`{referenceApp}/supabase/functions/toss-disconnect` 있으면 참조). 모든 테이블 `on delete cascade`.
@@ -116,10 +118,27 @@ create table if not exists public.point_grants (
 
 ```ts
 // 콘솔 등록 unlink 콜백 핸들러 (파트너 서버 측, GET/POST + Basic Auth)
+// ※ Node(Express/API 게이트웨이) 런타임 가정 — node:crypto의 timingSafeEqual 사용.
+import { timingSafeEqual } from "node:crypto";
+
+// 타이밍-세이프 비교(자격증명 비교 시 길이/내용으로 인한 타이밍 누설 최소화)
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  if (ab.length !== bb.length) { timingSafeEqual(ab, ab); return false; } // 더미 비교로 분기 시간 평탄화
+  return timingSafeEqual(ab, bb);
+}
+
 function verifyBasicAuth(authHeader: string | null): boolean {
   if (!authHeader?.startsWith("Basic ")) return false;
-  const [user, pass] = atob(authHeader.slice(6)).split(":");
-  return user === UNLINK_BASIC_USER && pass === UNLINK_BASIC_PASS;
+  const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
+  const idx = decoded.indexOf(":");          // 첫 ':'만 구분자 — 비밀번호에 ':'가 있어도 안전
+  if (idx < 0) return false;
+  const user = decoded.slice(0, idx);
+  const pass = decoded.slice(idx + 1);
+  const okUser = safeEqual(user, UNLINK_BASIC_USER);
+  const okPass = safeEqual(pass, UNLINK_BASIC_PASS);
+  return okUser && okPass;                    // 둘 다 항상 평가(단락 회피 → 사용자 존재 여부 타이밍 누설 방지)
 }
 
 export async function handleUnlink(req: Request) {
@@ -147,4 +166,28 @@ export async function handleUnlink(req: Request) {
 ```
 
 - 리더보드 실시간: `supabase.channel('lb').on('postgres_changes', {event:'INSERT', schema:'public', table:'scores'}, refetch).subscribe()`.
-- 함수는 `supabase/config.toml`에서 외부호출용 `verify_jwt = false`.
+
+### `verify_jwt`는 함수별로 — 일괄 끄지 말 것 ⚠️
+
+`supabase/config.toml`에서 **외부 콜백 함수(토스가 직접 호출하는 unlink 콜백 등)만** `verify_jwt = false`로 두고, 자체 Basic Auth/서명으로 보호하세요. **`toss-auth`·포인트 지급 등 인증이 필요한 함수는 절대 끄지 말고 `verify_jwt = true`(기본값)** 를 유지해야 해요. 전역으로 끄면 인증 우회 표면이 열려요.
+
+```toml
+# 외부 콜백(토스 → 우리)만 JWT 미검증 + Basic Auth로 보호
+[functions.toss-disconnect]
+verify_jwt = false
+# 인증 필요한 함수는 명시적으로 true (또는 기본값 유지)
+[functions.toss-auth]
+verify_jwt = true
+```
+
+### RPC 실행 권한 회수 (defense-in-depth)
+
+`auth.uid()` 가드와 **별개로**, 쓰기/크라운 RPC는 미인증(`anon`) 실행 권한을 회수해 권한 자체를 차단하세요(익명 로그인 사용자는 `authenticated` 역할이라 영향 없음). 모든 함수 생성 이후 마이그레이션에서 1회:
+
+```sql
+revoke execute on function
+  public.add_points(int, text),
+  public.daily_checkin(),
+  public.crown_previous_week()
+from anon;
+```
