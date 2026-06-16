@@ -77,7 +77,7 @@ Phase 7  Git 배포({git.owner}) → 포트폴리오 README(readme-portfolio.md)
 |---|---|---|
 | `slug` | 영문 kebab 폴더/패키지명 (`{workspaceRoot}/{slug}`, git repo명) | 아이디어 확정 후 자동 제안 |
 | `displayName` | 화면 노출 한글 앱 이름 (≤20자) | 기획에서 결정 |
-| 타깃 | 10대 / 20~30대 / 40~50대 / 상관없음 (※토스는 19+만 노출 → "10대"는 **감성/톤**으로만, 실유저는 성인) | 상관없음(발산 시 전 세대) |
+| 타깃 | 10대 / 20~30대 / 40~50대 / 상관없음 (※토스 미니앱은 **14세+ 노출**(받은 등급 기준, 파트너가 콘솔에서 직접 설정 불가) → **미성년 실유저가 있을 수 있으니 '전 유저 성인' 전제 금지·미성년 부적합 설계 금지**. "10대" 타깃은 감성/톤뿐 아니라 실제 미성년 보호도 고려) | 상관없음(발산 시 전 세대) |
 | 백엔드 | 리더보드·로그인·동네지배자 등 경쟁요소 필요? | 코어 루프가 경쟁/저장 필요하면 Supabase, 아니면 클라이언트만 |
 | 테마 | 사용자가 특정 소재를 줬으면 | 자유 |
 
@@ -176,7 +176,7 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 2. **아이콘 600×600 + 썸네일 1932×828**: `node {skillRoot}/assets/gen-icon-thumbnail.mjs --slug {slug} --out submission`
    - Playwright(Chromium)로 SVG/HTML을 **정확한 픽셀**로 렌더→PNG. 여백/라운드 없는 아트워크 600×600, 마케팅 썸네일 1932×828. 디자인 방향은 `review-submission.md`의 팔레트/타이포 가이드.
    - 사전: 해당 프로젝트나 스킬 폴더에 `playwright`가 있어야 함(create-ait-app 템플릿에 보통 포함). 없으면 `npm i -D playwright` 후 `npx playwright install chromium`.
-3. **개인정보처리방침 + 이용약관 (형식 반려 방지 — 콘솔 필수 입력)**: `submission/privacy-policy.md` · `submission/terms.md` 생성(수집 항목·보관·연결끊기·고객센터 `{supportEmail}` 명시). 콘솔은 **공개 URL**을 요구하므로 GitHub Pages 등으로 호스팅 → **URL 실제 200 응답 여부는 "검증 필요"로 표기**(빈 URL·404는 형식 반려). 게임이면 **GRAC 자체등급분류 권한·절차는 "검증 필요"**(사실로 단정 금지).
+3. **개인정보처리방침 + 이용약관 (형식 반려 방지)**: `submission/privacy-policy.md` · `submission/terms.md` 생성(수집 항목·보관·연결끊기·고객센터 `{supportEmail}` 명시). ⚠️ **제출 형식은 서비스 유형별로 다름** — 콘솔 기본 앱정보 등록 필드엔 방침 URL 전용 칸이 확인되지 않고(앱이름·고객센터·로고/썸네일 등만), 채팅·중고거래 등 일부 서비스는 **약관(개인정보처리방침 포함)을 채널톡으로 제출**해요. **GitHub Pages 등 외부 호스팅 URL 인정 여부는 공식 문서에 미규정** → 방침을 외부 URL로 둘지/앱 내 포함할지/콘솔·채널톡 제출인지는 **콘솔 채널톡 또는 `cert.support@toss.im` 문의로 확정 필요**(GitHub Pages 가능을 사실로 단정 금지). 게임이면 **자체등급분류증명서(PDF) 또는 스토어 URL + 자체등급분류 정보를 콘솔 제출**(GRAC) — 권한·절차는 사용자 확인 필요.
 4. **🚪 출시 게이트 — `node {skillRoot}/assets/verify-release.mjs` 실행 후 통과해야 Phase 7로**(스크립트는 fe-security 작성). 번들 100MB·보상 멱등·금칙어 grep·산출물 누락을 일괄 점검.
 
 ### Phase 7 — Git 배포 ({git.owner}) + 포트폴리오 README
@@ -203,7 +203,7 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 ## 4. 가드레일 (반드시 지킬 것)
 
 - **광고 정책:** 한 화면에 배너 **1개**. 보상형은 사용자가 "보겠다"고 선택한 게이트에만. 전면은 자연 전환 지점, 1~3분 세션이면 **세션당 ≤1**. **배너 여러 개 쌓기 금지**(정책·UX 위반). 근거·대안은 `playbook-monetization.md`.
-- **사행성 금지:** <!-- mirror of playbook-monetization.md §3.0 (단일 출처) --> 금칙어 0건(카피·**인앱**·스토어 전부) — **전체 목록은 `playbook-monetization.md` §3.0**. 보상은 "참여/달성 보상", **가상**만. **⭐ 광고 보상은 '결정적(deterministic)'으로만**(`+1/2배/+N회/연속 지키기` ✅ · `확률↑·리롤·더 좋은 상자` ❌). **기본=결정형+수집/도감(가챠 없음); 등급 가중 가챠는 opt-in 모듈로만 + 확률(드롭률) 공개 + GRAC 게이트.** "꽝 없음"은 면죄부 **아님**.
+- **사행성 금지:** <!-- mirror of playbook-monetization.md §3.0 (단일 출처) --> 금칙어 0건(카피·**인앱**·스토어 전부) — **전체 목록은 `playbook-monetization.md` §3.0**. 보상은 "참여/달성 보상", **가상**만. **⭐ 광고 보상은 '결정적(deterministic)'으로만**(`+1/2배/+N회/연속 지키기` ✅ · `확률↑·리롤·더 좋은 상자` ❌). **기본=결정형+수집/도감(가챠 없음); 등급 가중 가챠는 opt-in 모듈로만 + 확률(드롭률) 공개 + GRAC 게이트.** "꽝 없음"은 면죄부 **아님**. (토스 미니앱은 **14세+ 노출** → 미성년 보호 측면에서도 가챠 기본 OFF가 안전.)
 - **만남·연애·1:1채팅 프레이밍 금지** (이름·부제·설명·스크린샷 전부).
 - **보상 적립 멱등성(가상 포함):** 가상 보상도 **멱등키(event-id/user-key+action)로 재지급·이중지급 방지**. `watchThen` 보상 콜백·`add_points`류는 동일 보상 1회만 반영(TOCTOU 레이스 차단). 현금은 추가로 서버 검증.
 - **현금 0 (초기):** 실제 돈/토스포인트 지급은 광고 수익 안정화 후. 그 전까지 가상 보상만. (클라 이벤트/빈-id 즉시지급은 **가상 전용**, 현금은 서버 검증+user-key dedup.)
@@ -211,7 +211,7 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 - **연결끊기(회원탈퇴) = 서버:** `removeByUserKey`/`removeByAccessToken`은 **파트너 서버**가 호출하는 REST API(클라 콜백 아님). `toss-disconnect` Edge Function 패턴으로 구현(`recipes-supabase-extra.md`).
 - **`removeByUserKey`/`removeByAccessToken`을 클라이언트 SDK 메서드/콜백으로 생성 금지** — 둘 다 **파트너 서버가 호출하는 REST API**예요. 클라에서 직접 호출하는 코드를 만들면 안 돼요.
 - **동네/위치 = 개인정보 표면:** "동네" 리더보드는 **사용자 직접 선택(시/구) 기본**. 위치 권한 쓰면 개인정보처리방침 명시·최소수집, 몰래 수집 금지.
-- **양산 주의:** 색만 바꾼 **메커니즘 동일 클론은 중복/유사 서비스로 반려**(워크스페이스 제재 위험). 렌즈·코어 동사·테마를 의미 있게 바꿔 변주.
+- **양산 주의(정책 봉쇄, 검증 2026-06):** 색만 바꾼 메커니즘 동일 클론은 중복/유사 서비스 반려. 더 나아가 토스는 **동일 워크스페이스 유사 핵심기능·동일 브랜드 다중 미니앱을 금지** + **외부 광고 네트워크 금지(토스 보상형/전면/배너만)** + **외부 리다이렉트·자사 앱 설치 유도 금지** → "클론 다수 + 상호 하우스애드 포트폴리오" 모델은 정책상 봉쇄돼요. 유입은 ASO·디스커버리 + **`intoss://` 내부 공유 딥링크**(`getTossShareLink`/`openURL`)로만. 양산은 렌즈·코어 동사·승리조건이 의미 있게 다른 변주로. (출처: `intro/guide.html`; 자사앱 추천 자체 허용은 채널톡 확인 — 검증 필요)
 - **수치 면책:** eCPM·리텐션·빈도 숫자는 **방향성 참고치**(실광고는 토스 앱/샌드박스에서만 렌더 → 로컬 검증 불가). 정책 상한처럼 코딩 금지.
 - **시크릿:** `.env`·인증서·service_role 키 커밋 금지. 공개 레포 전제(`SETUP.md`에 키 복구법 문서화).
 - **시간 검증:** 일일/주간 리셋은 `getServerTime`/서버 타임스탬프 기준(클라 시계 신뢰 금지).
@@ -226,7 +226,7 @@ npm run build             # vite/ait 빌드 (.ait 산출)
 - [ ] `submission/{slug}-앱정보.docx` (KO/EN 이름·부제 ≤20자, 설명 ≤500자, 키워드 10개 — 글자수 검증됨)
 - [ ] `submission/icon-600.png` (600×600, 여백/라운드 없음)
 - [ ] `submission/thumbnail-1932x828.png`
-- [ ] `submission/privacy-policy.md` + `submission/terms.md` + 공개 URL(유효성 검증 필요) · (게임 시) GRAC 자체등급분류(권한·절차 검증 필요)
+- [ ] `submission/privacy-policy.md` + `submission/terms.md` (제출 형식=서비스별·외부 URL 인정 여부 미규정 → 채널톡/`cert.support@toss.im` 확정) · (게임 시) 자체등급분류증명서·스토어 URL 콘솔 제출(GRAC)
 - [ ] `verify-release.mjs` 출시 게이트 통과(번들 ≤100MB · 보상 멱등 · 금칙어 0 · 산출물 누락 0)
 - [ ] 포트폴리오 `README.md` + (선택) `docs/demo.gif`
 - [ ] `{git.host}/{git.owner}/{slug}` 푸시 완료
